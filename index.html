@@ -457,6 +457,17 @@ a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid #a43
 .animation-detail p{margin:10px 0 16px;color:var(--mut)}
 @media(max-width:850px){.animation-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.animation-detail{grid-template-columns:1fr}}
 @media(max-width:520px){.animation-grid{grid-template-columns:1fr}}
+
+.animation-card>div.animation-player{padding:0}
+.animation-card .animation-thumb[hidden],.animation-player[hidden]{display:none}
+button.animation-thumb{width:100%;border:0;padding:0;cursor:pointer;text-align:left;font:inherit}
+.animation-player video{display:block;width:100%;aspect-ratio:16/9;background:#202830}
+.animation-player-actions{display:flex;gap:8px;flex-wrap:wrap;padding:8px 12px;background:#eef4f8}
+.animation-player-actions button{min-height:34px;padding:4px 9px;border:1px solid #9badba;border-radius:5px;background:#fff;color:#18232d;font:inherit;font-size:.85rem;cursor:pointer}
+.animation-player-actions button:disabled{opacity:.5;cursor:default}
+.animation-player-status{margin:0;padding:8px 12px;color:var(--mut)}
+.animation-player-status:empty{display:none}
+.animation-player-actions{align-items:center}.animation-player-actions input[type=range]{flex:1 1 60px;min-width:45px;accent-color:#9c3040;cursor:pointer}
 </style></head><body><a class="skip-link" href="#main" onclick="event.preventDefault();document.getElementById('app').focus()">Skip to content</a>
 <div class="bar"><div class="w"><span><i>●</i><b>Visit us:</b> ‘NILMILIK’, 137 Jahanara Garden, Green Road, Dhaka-1205</span><span id="bt"></span></div></div>
 <header><div class="w"><a href="#/home"><img class="logo" id="lg" alt="SAL"></a><nav id="nv"></nav><a class="cta" href="#/contact">Request a proposal</a><button type="button" class="menu" id="mb" aria-controls="nv" aria-expanded="false">Menu</button></div></header>
@@ -618,13 +629,23 @@ const PROJECT_ANIMATIONS=[
  ['qc-lab','Quality Control Laboratory','Savar, Dhaka','An architectural walkthrough showing the laboratory building and surrounding landscape.','qc-lab','3:08'],
  ['satkhira-buffalo','Satkhira Buffalo Project Master Plan','Satkhira','The original project animation shows the master plan, access routes and buildings.','','6:36'],
 ];
-function animationCards(items){
- return `<div class="animation-grid">${items.map(([id,title,location,description,project,duration])=>`<article class="animation-card">
-  <a href="#/animation/${id}" class="animation-thumb"><img src="videos/${id}.jpg" alt="Still from ${title}" loading="lazy"><span class="animation-play">Watch animation</span><span class="animation-duration">${duration}</span></a>
-  <div><p class="animation-location">${location}</p><h3><a href="#/animation/${id}">${title}</a></h3><p>${description}</p></div>
- </article>`).join('')}</div>`;
+function animationPlayer(id,title,deferred=false){
+ return `<div class="animation-player" ${deferred?`id="inline-${id}" hidden`:''}>
+  <video controls playsinline preload="none" poster="videos/${id}.jpg" aria-label="${title}" ${deferred?`data-source="videos/${id}.mp4"`:`src="videos/${id}.mp4"`}></video>
+  <div class="animation-player-actions"><button type="button" data-jump="-10" disabled>−10 sec</button><input type="range" data-video-time min="0" max="0" step="0.1" value="0" aria-label="Video timeline" disabled><button type="button" data-jump="10" disabled>+10 sec</button></div>
+  <p class="animation-player-status" role="status"></p>
+ </div>`;
 }
-const animationSection=`<section class="animation-section"><div class="w"><div class="section-heading-row"><h2>Project Animations</h2><a href="#/videos" class="ghost">View animations</a></div>${animationCards(PROJECT_ANIMATIONS)}</div></section>`;
+function animationCards(items,inline=false){
+ return `<div class="animation-grid">${items.map(([id,title,location,description,project,duration])=>{
+  const thumbnail=`<img src="videos/${id}.jpg" alt="" loading="lazy"><span class="animation-play">${inline?'Play video':'Watch animation'}</span><span class="animation-duration">${duration}</span>`;
+  const action=inline?`<button type="button" class="animation-thumb" data-inline-animation aria-controls="inline-${id}" aria-label="Play ${title}">${thumbnail}</button>`:`<a href="#/animation/${id}" class="animation-thumb" aria-label="Watch ${title}">${thumbnail}</a>`;
+  return `<article class="animation-card">${action}${inline?animationPlayer(id,title,true):''}
+   <div class="animation-card-copy"><p class="animation-location">${location}</p><h3><a href="#/animation/${id}">${title}</a></h3><p>${description}</p></div>
+  </article>`;
+ }).join('')}</div>`;
+}
+const animationSection=`<section class="animation-section"><div class="w"><div class="section-heading-row"><h2>Project Animations</h2><a href="#/videos" class="ghost">View animations</a></div>${animationCards(PROJECT_ANIMATIONS,true)}</div></section>`;
 const V={
 videos:()=>head('Animations','Project Animations','Architectural walkthroughs and master plans supplied in the SAL project archive.')+`<section class="animation-section"><div class="w">${animationCards(PROJECT_ANIMATIONS)}</div></section>`+visit,
 animation:id=>{
@@ -632,7 +653,7 @@ animation:id=>{
  if(!media)return missing('Animation','videos');
  const [,title,location,description,project]=media;
  return head('<a href="#/videos">Animations</a>',title,location)+`<section class="animation-section"><div class="w animation-detail">
-  <video controls playsinline preload="none" poster="videos/${id}.jpg" aria-label="${title}"><source src="videos/${id}.mp4" type="video/mp4"></video>
+  ${animationPlayer(id,title)}
   <div><h2>About This Animation</h2><p>${description}</p><div class="btns">${project?`<a class="cta" href="#/project/${project}">View project</a>`:''}<a class="ghost" href="#/videos">All animations</a></div></div>
  </div></section>`+visit;
 },
@@ -677,11 +698,13 @@ ${CONTACT_API_URL?'<div id="enquiry-challenge"></div>':''}
 };
 function go(){
  const [,route='home',item]=location.hash.split('/');
+ disposeAnimationPlayers();
  if(contactWidget!==null){window.turnstile?.remove(contactWidget);contactWidget=null;}
  const known=Object.hasOwn(V,route);
  cl();
  $('#app').innerHTML=known?V[route](item):missing('Page','home');
  if(route==='contact'&&CONTACT_API_URL)prepareEnquiryChallenge();
+ setupAnimationPlayers();
  const navRoute=route==='project'||route==='assignment'?'projects':route==='service'?'services':route==='animation'?'videos':route;
  $('#nv').innerHTML=NAV.map(([id,label])=>`<a href="#/${id}" ${id===navRoute?'class="on" aria-current="page"':''}>${label}</a>`).join('');
  $('#nv').classList.remove('open');
@@ -691,6 +714,92 @@ function go(){
  setupWorkCarousel();
  document.title=(route==='home'||!known?'':route[0].toUpperCase()+route.slice(1)+' | ')+'Shaheedullah & Associates Ltd.';
  const io=new IntersectionObserver(e=>e.forEach(x=>x.isIntersecting&&(x.target.classList.add('in'),io.unobserve(x.target))),{threshold:.12});document.querySelectorAll('.rv').forEach(e=>io.observe(e))}
+let disposeAnimationPlayers=()=>{};
+function setupAnimationPlayers(){
+ const players=[...document.querySelectorAll('.animation-player video')];
+ const dispose=[];
+ disposeAnimationPlayers=()=>dispose.forEach(cleanup=>cleanup());
+ for(const video of players){
+  const player=video.closest('.animation-player');
+  const status=player.querySelector('.animation-player-status');
+  const timeline=player.querySelector('[data-video-time]');
+  const controls=[...player.querySelectorAll('[data-jump]')];
+  let scrubbing=false,objectUrl='',pending=null,downloadTarget=null,resumeAfterDownload=false;
+  function update(){
+   const valid=Number.isFinite(video.duration)&&video.duration>0;
+   timeline.disabled=!valid;
+   if(valid){
+    timeline.max=String(video.duration);
+    if(!scrubbing&&downloadTarget===null)timeline.value=String(video.currentTime);
+   }
+   controls.forEach(button=>button.disabled=!valid);
+  }
+  function canSeek(time){
+   for(let i=0;i<video.seekable.length;i++)if(time>=video.seekable.start(i)&&time<=video.seekable.end(i)+.1)return true;
+   return false;
+  }
+  async function seek(time){
+   if(!Number.isFinite(video.duration))return;
+   const target=Math.min(video.duration,Math.max(0,time));
+   timeline.value=String(target);
+   if(pending){downloadTarget=target;return}
+   if(objectUrl||canSeek(target)){video.currentTime=target;return}
+   downloadTarget=target;
+   pending=new AbortController();
+   const source=video.dataset.source||video.getAttribute('src');
+   status.textContent='Loading the full video so you can jump ahead…';
+   try{
+    const response=await fetch(source,{signal:pending.signal});
+    if(!response.ok)throw new Error('Video unavailable');
+    const file=await response.blob();
+    if(!player.isConnected)return;
+    objectUrl=URL.createObjectURL(file);
+    resumeAfterDownload=!video.paused;
+    video.src=objectUrl;
+   }catch(error){
+    if(error.name!=='AbortError')status.textContent='Could not load the requested part. Please try again.';
+    downloadTarget=null;
+   }finally{pending=null;}
+  }
+  video.addEventListener('loadedmetadata',()=>{
+   if(objectUrl&&downloadTarget!==null){
+    video.currentTime=Math.min(video.duration,downloadTarget);
+    downloadTarget=null;
+    status.textContent='';
+    if(resumeAfterDownload)video.play().catch(()=>{});
+   }
+   update();
+  });
+  video.addEventListener('durationchange',update);
+  video.addEventListener('timeupdate',update);
+  update();
+  timeline.addEventListener('input',()=>{scrubbing=true});
+  timeline.addEventListener('change',()=>{scrubbing=false;seek(Number(timeline.value))});
+  video.addEventListener('play',()=>players.forEach(other=>{if(other!==video&&!other.paused)other.pause()}));
+  video.addEventListener('error',()=>{status.textContent='The video could not load. Please try again.'});
+  for(const button of controls){
+   button.addEventListener('click',()=>seek((downloadTarget??video.currentTime)+Number(button.dataset.jump)));
+  }
+  dispose.push(()=>{
+   video.pause();
+   pending?.abort();
+   if(objectUrl)URL.revokeObjectURL(objectUrl);
+  });
+ }
+ for(const opener of document.querySelectorAll('[data-inline-animation]')){
+  opener.addEventListener('click',()=>{
+   const player=document.getElementById(opener.getAttribute('aria-controls'));
+   const video=player.querySelector('video');
+   player.hidden=false;
+   opener.hidden=true;
+   video.src=video.dataset.source;
+   video.focus({preventScroll:true});
+   video.play().catch(()=>{
+    if(!video.error)player.querySelector('.animation-player-status').textContent='Press Play in the player to start.';
+   });
+  });
+ }
+}
 let li=0;
 function lb(id){li=GALLERY.findIndex(item=>item[0]===id);if(li>=0)sh()}
 function sh(){const [id,title]=GALLERY[li];$('#lbi').src=imageSource(id);$('#lbi').alt=title;$('#lbc').textContent=title;const dialog=$('#lb');if(!dialog.open)dialog.showModal()}
